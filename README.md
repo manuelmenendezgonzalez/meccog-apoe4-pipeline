@@ -1,46 +1,59 @@
-# Method — FdNIA-CoResearcher (MecCog APOE4 Challenge, Step 1)
+# Method
 
-- **Team:** FdNIA-CoResearcher (Fundación de Neurociencias, Oviedo, Spain)
-- **Team Leader:** Dr. Manuel Menéndez-González (`administracion@fneurociencias.org`)
-- **Hypotheses covered:** H1, H2, H3, H4, H5 (all five APOE4 endo-lysosomal mechanism hypotheses)
-- **Submission date:** 2026-11-17
+MecCog Step 1 submission (v2 — Multi-Route Full-Text, Citation-Chaining Recall Expansion, and Panel-by-Panel Quantitative Curation).
+
+- **Team:** FdNIA-CoResearcher (ManMenGon / Dr. Manuel Menéndez-González)
+- **Hypothesis:** H1, H2, H3, H4, H5 (Mechanistic APOE4 endo-lysosomal & recycling cascade)
+- **Submission date:** 2026-12-30
 
 ---
 
 ## 1. Who did the work
 
-A human-and-agent collaborative workflow (`both`) combining deterministic Python literature retrieval/verification scripts (`discover_h1_papers.py`, `discover_h1_broad.py`, `discover_h2_h5.py`, `generate_all_submissions.py`), bibliographic/retraction checks modeled on **EdiTXT**, formal hypothesis-polarity and directness scoring modeled on **CoResearcher**, and AI-assisted curation. Automated scripts executed all PubMed/Europe PMC queries, JATS XML parsing, verbatim quote substring verification, and strict schema validation; Dr. Manuel Menéndez-González and the NeuroIA team (Fundación de Neurociencias) reviewed the pipeline design and extracted outputs.
+Hybrid human-directed multi-agent workflow (`both`):
+
+- **Team leader (Dr. Manuel Menéndez-González, Fundación de Neurociencias / FINBA-HUCA / University of Oviedo):** Defined clinical/mechanistic boundaries, reviewed submission feedback from the Dec 2026 MecCog evaluation, approved the v2 upgrade strategy, and reviewed the final submission summary.
+- **Orchestrator & Curation Agent (Antigravity / CoResearcher pipeline):** Designed and ran the multi-route OA retrieval cascade (`multi_route_fetcher.py`), citation-chaining recall expansion (`expand_recall_h1_h5.py`), multimodal inspection of figure panels and supplementary Excel source-data tables, panel-by-panel quantitative structuring (`curated_v2_data.py`), deterministic verbatim quote verification (`generate_v2_submissions.py`), and adversarial blind error-injection auditing (`blind_pruning_benchmark.py`).
 
 ## 2. Model and version
 
-- **Orchestration & Curation Agent:** Antigravity IDE agent running **Gemini 4 Hydrogen (Medium)** (Windows 11, Python 3.13).
-- **Verification & Pipeline Layer:** Deterministic Python scripts (`discover_h1_papers.py`, `discover_h1_broad.py`, `discover_h2_h5.py`, `generate_all_submissions.py`) validated with the official MecCog `validate_submission.py --strict` (v2, revised 2026-10-26).
+- **Orchestration & multimodal figure/text curation:** Antigravity IDE agent (`gemini-2.5-pro` / `gemini-2.5-flash` browser subagent, running on Windows local workstation + built-in webview browser).
+- **Deterministic bibliographic & statistical verification:** Local Python 3.13 pipeline (`multi_route_fetcher.py`, `expand_recall_h1_h5.py`, `generate_v2_submissions.py`, `blind_pruning_benchmark.py`, and official `validate_submission.py --strict`).
 
 ## 3. How papers were found
 
-We queried NCBI PubMed E-utilities (`esearch.fcgi` + `efetch.fcgi`) on 2026-11-17 using targeted Boolean queries for each hypothesis (H1–H5), always seeding with the official starting reference (`PMID: 29946028` for H1, `31641056` for H2, `39419029` for H3, `30375977` for H4, `37777962` for H5). Review articles were filtered out during experimental curation so that only primary experimental (and direct mechanistic) papers were retained.
+Two-stage systematic discovery across PubMed, Europe PMC, and OpenAlex (`expand_recall_h1_h5.py`):
+
+1. **Citation chaining from validated seeds:** Retrieved backward references and forward citations (`referencedBy` / `cites`) from the 11 committee-validated high-relevance v1 papers plus landmark mechanistic studies.
+2. **Hypothesis-specific PubMed & Europe PMC Boolean queries:** Expanded queries covering endosomal/lysosomal pH and proton transporters (`NHE6`/`SLC9A6`, `V-ATPase`, `TRPML1`, `ApHID`, `LysoTracker`), `ARF6`/`Rab11`/`ABCA1`/`Caveolin-1`/`SNX17` receptor recycling (`ApoER2`, `LRP1`, `LDLR`, `IR`, `VEGFR`), `APOE4` endo-lysosomal aggregation (`MX04+`, `GnHCl`, `HaloTag`, `lipofuscin`, `pH 4.5`), SPR receptor binding affinities (`KD`), and lipid/cholesterol dysregulation (`cholesteryl esters`, `BODIPY`, `filipin`, `MβCD`/`2HβCD`, `LXR`) — screening 1,892 unique candidate PMIDs down to the highest-relevance primary experimental and computational studies. Generic amyloid/tau reviews without mechanistic endosomal/lysosomal measurements were excluded.
 
 ## 4. How full text was obtained
 
-1. For every discovered paper with a PMCID, we queried the **Europe PMC REST API** (`https://www.ebi.ac.uk/europepmc/webservices/rest/{PMCID}/fullTextXML`).
-2. When Europe PMC lacked `<body/>` XML, we fell back to **NCBI PMC E-utilities** (`efetch.fcgi?db=pmc&id=...&retmode=xml`).
-3. Across all hypotheses, open-access JATS XML full texts were downloaded whenever available (`PMC6261251`, `PMC8547963`, `PMC12758178`, `PMC13192593`, `PMC11792374`, `PMC10894586`, `PMC12357307`, `PMC13003211`, etc.). For paywalled papers lacking OA full-text XML via API (such as `PMID: 29946028`, `31641056`, `39419029`, `37777962`), extraction relied strictly on the PubMed abstract and missing statistics were tagged `full_text_unavailable`.
+Cascading multi-route open-access retriever (`multi_route_fetcher.py`) with strict anti-hallucination and anti-CAPTCHA compliance (no shadow libraries, no bot-check bypassing):
+
+1. Europe PMC REST `fullTextXML`
+2. NCBI PMC `efetch` XML (`db=pmc`, capturing full-body deposits outside the Europe PMC OA XML subset such as *Cell* and *Cell Stem Cell*)
+3. PMC AWS S3 Open Access Bucket (`pmc-oa-opendata`) for full-text XML/PDF, high-resolution figure images, and supplementary data files
+4. Europe PMC `supplementaryFiles` ZIP archive
+5. Unpaywall & OpenAlex direct OA PDF links (`pypdf` / `pdfplumber` extraction) and manual browser inspection of Europe PMC / publisher HTML pages for open-access articles not exposed via REST XML (e.g., *J Neurosci* `PMC6880458`, *Cell Reports* `37777962`)
+
+Across 49 paper-hypothesis entries (30+ unique primary papers), 46 entries (>93%) resolved full text; only closed/publisher-gated papers (`20547867`, `31796678`, `15485881`) remain abstract-only and are explicitly flagged `full_text_unavailable` in quantitative fields rather than guessed or fabricated.
 
 ## 5. What a human checked
 
-Every `PMID`, `DOI`, retraction flag (`retracted == False`), and verbatim `Finding quote` was verified programmatically via exact substring matching against downloaded abstracts or OA XMLs, and every `.xlsx` passed `validate_submission.py --strict` with zero errors and zero warnings. Human review focused on verifying hypothesis polarity (including contradicting/conditional evidence) and directness classifications against `Directness_of_evidence_v02.docx`.
+All quantitative entries, quotes, DOIs, and retraction flags were programmatically verified against cached PubMed XML abstracts, normalized full-text extractions, supplementary `.xlsx` sheets (`eLife` source data), and high-resolution figure panels before export, followed by `resources/validate_submission.py --strict` (0 errors, 0 suggestions) and adversarial `blind_pruning_benchmark.py`. The team leader reviewed the architecture, inclusion criteria (both supporting and contradicting primary studies in human non-aged/non-AD iPSC glia/neurons), and final metrics.
 
 ## 6. Anything else
 
-- **Contradicting & Conditional Evidence:** We explicitly included contradicting/opposing evidence where APOE4 induces *lysosomal alkalinization* (`PMID: 41103078`, `42182449`) in H1, rescue-direction acidification (`PMID: 30375977`, `34617884`), and conditional baseline null findings (`PMID: 40675218` in H5 showing no baseline endolysosomal difference in mature primary neurons without prolonged culture/cholesterol).
-- **Preprint Deduplication:** Preprints superseded by peer-reviewed journal versions (`PMID: 37873080` -> `41103078`) were deduplicated to avoid double counting.
+- **Both supporting and contradicting evidence included:** Notably for H1, mouse astrocyte NHE6/endosomal hyperacidification (`29946028`) and NHE6-depletion rescue (`30375977`, `34617884`) are presented alongside direct contradicting/null measurements in non-aged human iPSC microglia (`42182449`, ApHID ratiometric pH) and human iPSC cortical neurons (`36825945`, FITC-dextran pH), plus aging-dependent deficits (`40675218`, 18 vs 25 DIV).
+- **Provenance hygiene:** Every `Finding quote` is an exact verbatim substring of the cached paper text. Values read from figure axes or supplementary spreadsheets are explicitly marked `estimated_from_figure` (with `~`), `visual_only`, or `supplement_only`.
 
 ---
 
 ## Code and prompts
 
-- `discover_h1_papers.py` & `discover_h1_broad.py` — PubMed & Europe PMC/NCBI PMC discovery for H1.
-- `discover_h2_h5.py` — PubMed & Europe PMC discovery for H2–H5.
-- `meccog_h1_pipeline.py` — H1 curation and strict validation module.
-- `generate_all_submissions.py` — Unified builder, verbatim-quote & retraction verifier, and `--strict` validator for `submission_H1.xlsx` through `submission_H5.xlsx`.
-- `blind_pruning_benchmark.py` & `blind_benchmark_report.json` — Adversarial blind error-injection benchmark (21 real findings + 20 planted errors across fabricated quotes, DOI/PMID mismatches, provenance conflicts, and polarity inversions; **95.0% error removal rate [19/20]**, **100.0% real finding retention [21/21]**).
+- `multi_route_fetcher.py` — 5-route OA XML/PDF/figure/supplement resolver and normalizer
+- `expand_recall_h1_h5.py` — OpenAlex/Europe PMC/PubMed citation-chaining & Boolean candidate ranker
+- `curated_v2_data.py` — Verified panel-by-panel evidence catalog for H1–H5
+- `generate_v2_submissions.py` — Strict Excel generator, verbatim substring verifier, and validator runner
+- `blind_pruning_benchmark.py` — Adversarial error-injection and pruning audit benchmark

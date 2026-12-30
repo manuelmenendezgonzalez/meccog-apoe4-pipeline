@@ -32,6 +32,22 @@ PROVENANCE_ABSENT = {"not_found_in_source", "full_text_unavailable", "ambiguous_
 
 def load_caches() -> dict[str, dict]:
     by_pmid: dict[str, dict] = {}
+    unified_path = CACHE_ALL / "unified_pubmed_metadata.json"
+    if unified_path.exists():
+        raw_meta = json.loads(unified_path.read_text(encoding="utf-8"))
+        for pmid, p in raw_meta.items():
+            pmid_str = str(pmid)
+            abs_norm = " ".join((p.get("abstract") or "").split())
+            ft_path = BASE_DIR / "cache_fulltext" / pmid_str / "fulltext_normalized.txt"
+            ft_norm = " ".join(ft_path.read_text(encoding="utf-8").split()) if ft_path.exists() else ""
+            by_pmid[pmid_str] = {
+                "pmid": pmid_str,
+                "doi": p.get("doi", ""),
+                "retracted": bool(p.get("retracted", False)),
+                "abs_norm": abs_norm,
+                "ft_norm": ft_norm,
+            }
+
     for meta_path, cdir in [
         (CACHE_H1 / "h1_papers_metadata.json", CACHE_H1),
         (CACHE_ALL / "h2_h5_metadata.json", CACHE_ALL),
@@ -50,7 +66,7 @@ def load_caches() -> dict[str, dict]:
                         xp = str(cand)
                 if xp and Path(xp).exists():
                     ft_norm = " ".join("".join(ET.parse(xp).getroot().itertext()).split())
-                if pmid not in by_pmid or (ft_norm and not by_pmid[pmid]["ft_norm"]):
+                if pmid not in by_pmid:
                     by_pmid[pmid] = {
                         "pmid": pmid,
                         "doi": p.get("doi", ""),
@@ -58,6 +74,11 @@ def load_caches() -> dict[str, dict]:
                         "abs_norm": abs_norm,
                         "ft_norm": ft_norm,
                     }
+                else:
+                    if abs_norm and not by_pmid[pmid]["abs_norm"]:
+                        by_pmid[pmid]["abs_norm"] = abs_norm
+                    if ft_norm and len(ft_norm) > len(by_pmid[pmid]["ft_norm"]):
+                        by_pmid[pmid]["ft_norm"] = ft_norm
     return by_pmid
 
 
